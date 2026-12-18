@@ -1,0 +1,37 @@
+# Monolithic Tempo for local development. Traces arrive from the
+# OpenTelemetry Collector over OTLP gRPC on the internal compose network.
+stream_over_http_enabled: true
+
+server:
+  http_listen_port: 3200
+  log_level: warn
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          # Explicit 0.0.0.0: recent Tempo versions default receivers to localhost.
+          endpoint: 0.0.0.0:4317
+
+ingester:
+  max_block_duration: 5m
+
+compactor:
+  compaction:
+    block_retention: 24h
+
+query_frontend:
+  search:
+    duration_slo: 5s
+
+storage:
+  trace:
+    backend: local
+    wal:
+      path: /var/tempo/wal
+    local:
+      path: /var/tempo/blocks
+
+usage_report:
+  reporting_enabled: false

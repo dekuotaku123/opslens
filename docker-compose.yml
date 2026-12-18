@@ -1,0 +1,195 @@
+# OpsLens local development stack.
+# The OpsLens backend, frontend and Ollama run natively on Windows; everything
+# here is supporting infrastructure plus the synthetic shop microservices.
+# All published ports bind to 127.0.0.1 only.
+#
+#   docker compose up -d                      # infrastructure + microservices
+#   docker compose --profile grafana up -d    # ... plus Grafana dashboards
+name: opslens
+
+x-service-env: &service-env
+  ENVIRONMENT: ${ENVIRONMENT:-development}
+  DATABASE_URL: postgresql+asyncpg://shop_app:${SHOP_DB_PASSWORD:?set SHOP_DB_PASSWORD in .env}@postgres:5432/shop
+  REDIS_URL: redis://redis:6379/0
+  OTEL_ENABLED: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+  FAULT_INJECTION_ENABLED: ${FAULT_INJECTION_ENABLED:-false}
+  FAULT_ADMIN_TOKEN: ${FAULT_ADMIN_TOKEN:-}
+  LOG_LEVEL: INFO
+
+x-service-common: &service-common
+  build:
+    context: ./services
+  image: opslens-shop-services:local
+  restart: unless-stopped
+  mem_limit: 768m
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    otel-collector:
+      condition: service_started
+
+services:
+  postgres:
+    image: postgres:16.9-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      OPSLENS_DB_PASSWORD: ${OPSLENS_DB_PASSWORD:?set OPSLENS_DB_PASSWORD in .env}
+      OPSLENS_READONLY_PASSWORD: ${OPSLENS_READONLY_PASSWORD:?set OPSLENS_READONLY_PASSWORD in .env}
+      SHOP_DB_PASSWORD: ${SHOP_DB_PASSWORD:?set SHOP_DB_PASSWORD in .env}
+    command: ["postgres", "-c", "max_connections=100", "-c", "shared_buffers=128MB"]
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init:/docker-entrypoint-initdb.d:ro
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: [redis-data:/data]
+    mem_limit: 320m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  loki:
+    image: grafana/loki:3.5.0
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    ports: ["127.0.0.1:3100:3100"]
+    volumes:
+      - ./infrastructure/loki/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+    mem_limit: 512m
+
+  tempo:
+    image: grafana/tempo:2.8.0
+    restart: unless-stopped
+    # Tempo 2.8 images run as uid 10001; named volumes are created root-owned,
+    # so run as root for this local-only development volume.
+    user: "0"
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    ports: ["127.0.0.1:3200:3200"]
+    volumes:
+      - ./infrastructure/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    mem_limit: 512m
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.128.0
+    restart: unless-stopped
+    command: ["--config=/etc/otelcol/collector.yaml"]
+    ports:
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
+      - "127.0.0.1:13133:13133"
+    volumes:
+      - ./infrastructure/otel/collector.yaml:/etc/otelcol/collector.yaml:ro
+    mem_limit: 256m
+    depends_on: [loki, tempo]
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=3d
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  grafana:
+    image: grafana/grafana:12.0.2
+    profiles: [grafana]
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - ./infrastructure/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    mem_limit: 384m
+    depends_on: [prometheus, loki, tempo]
+
+  user-service:
+    <<: *service-common
+    command: ["uvicorn", "opslens_services.user_service.app:app", "--host", "0.0.0.0", "--port", "8101", "--no-access-log"]
+    environment:
+      <<: *service-env
+      SERVICE_NAME: user-service
+    ports: ["127.0.0.1:8101:8101"]
+
+  payment-service:
+    <<: *service-common
+    command: ["uvicorn", "opslens_services.payment_service.app:app", "--host", "0.0.0.0", "--port", "8103", "--no-access-log"]
+    environment:
+      <<: *service-env
+      SERVICE_NAME: payment-service
+      DB_POOL_SIZE: "5"
+      DB_MAX_OVERFLOW: "0"
+      DB_POOL_TIMEOUT_SECONDS: "2"
+    ports: ["127.0.0.1:8103:8103"]
+
+  order-service:
+    <<: *service-common
+    command: ["uvicorn", "opslens_services.order_service.app:app", "--host", "0.0.0.0", "--port", "8102", "--no-access-log"]
+    environment:
+      <<: *service-env
+      SERVICE_NAME: order-service
+      USER_SERVICE_URL: http://user-service:8101
+      PAYMENT_SERVICE_URL: http://payment-service:8103
+    ports: ["127.0.0.1:8102:8102"]
+    depends_on:
+      # Overrides the anchor's depends_on, so the shared dependencies are repeated.
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+      user-service:
+        condition: service_started
+      payment-service:
+        condition: service_started
+
+  payment-worker:
+    <<: *service-common
+    command: ["uvicorn", "opslens_services.payment_worker.app:app", "--host", "0.0.0.0", "--port", "8104", "--no-access-log"]
+    environment:
+      <<: *service-env
+      SERVICE_NAME: payment-worker
+    ports: ["127.0.0.1:8104:8104"]
+
+volumes:
+  pg-data:
+  redis-data:
+  loki-data:
+  tempo-data:
+  prometheus-data:
+  grafana-data:

@@ -1,0 +1,21 @@
+global:
+  scrape_interval: 5s
+  scrape_timeout: 4s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: user-service
+    static_configs:
+      - targets: ["user-service:8101"]
+  - job_name: order-service
+    static_configs:
+      - targets: ["order-service:8102"]
+  - job_name: payment-service
+    static_configs:
+      - targets: ["payment-service:8103"]
+  - job_name: payment-worker
+    static_configs:
+      - targets: ["payment-worker:8104"]
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

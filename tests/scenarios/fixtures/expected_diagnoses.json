@@ -1,0 +1,34 @@
+{
+  "_comment": "Ground truth for scenario tests. Kept outside the backend; the agent can never read this file.",
+  "payment-latency": {
+    "root_cause_category": "service_latency_regression",
+    "root_cause_service": "payment-service",
+    "allowed_verification": ["HIGH", "MEDIUM"],
+    "must_not_conclude": ["deployment_regression", "db_pool_contention"]
+  },
+  "db-pool-exhaustion": {
+    "root_cause_category": "db_pool_contention",
+    "root_cause_service": "payment-service",
+    "allowed_verification": ["HIGH", "MEDIUM"],
+    "must_not_conclude": ["deployment_regression", "memory_pressure"]
+  },
+  "memory-pressure": {
+    "root_cause_category": "memory_pressure",
+    "root_cause_service": "order-service",
+    "allowed_verification": ["HIGH", "MEDIUM"],
+    "must_not_conclude": ["deployment_regression", "db_pool_contention"]
+  },
+  "queue-backlog": {
+    "root_cause_category": "queue_backlog",
+    "root_cause_service": "payment-worker",
+    "allowed_verification": ["HIGH", "MEDIUM"],
+    "must_not_conclude": ["deployment_regression"]
+  },
+  "deployment-regression": {
+    "root_cause_category": "deployment_regression",
+    "root_cause_service": "payment-service",
+    "allowed_verification": ["HIGH", "MEDIUM"],
+    "must_not_conclude": ["memory_pressure", "queue_backlog"],
+    "report_must_mention": ["correlation", "causation"]
+  }
+}

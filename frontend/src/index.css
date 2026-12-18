@@ -1,0 +1,144 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+
+  --color-surface-0: #0b0d10;
+  --color-surface-1: #12151b;
+  --color-surface-2: #181c24;
+  --color-surface-3: #1f2430;
+  --color-line: #262c38;
+  --color-line-strong: #343b4a;
+
+  --color-ink-1: #e6e8ec;
+  --color-ink-2: #a7adb9;
+  --color-ink-3: #6f7685;
+
+  --color-ok: #3fb950;
+  --color-warn: #d29922;
+  --color-crit: #f85149;
+  --color-info: #58a6ff;
+  --color-accent: #7aa2ff;
+
+  --color-series-1: #58a6ff;
+  --color-series-2: #39c5bb;
+  --color-series-3: #d29922;
+  --color-series-4: #b392f0;
+}
+
+html, body, #root { height: 100%; }
+body { font-size: 13px; }
+
+::selection { background: color-mix(in srgb, var(--color-accent) 35%, transparent); }
+
+/* Scrollbars that match the dark surfaces */
+* { scrollbar-color: var(--color-line-strong) transparent; scrollbar-width: thin; }
+
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* xyflow dark adjustments */
+.react-flow__attribution { display: none; }
+.react-flow__edge-path { stroke: var(--color-line-strong); }
+.react-flow__controls button { background: var(--color-surface-2); border-color: var(--color-line); color: var(--color-ink-2); }
+.react-flow__controls button svg { fill: var(--color-ink-2); }
+
+/* ======================================================================= landing page */
+.landing { background: var(--color-surface-0); scroll-behavior: smooth; }
+
+.landing-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--color-line) 55%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--color-line) 55%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 30%, transparent 75%);
+  animation: grid-drift 30s linear infinite;
+}
+@keyframes grid-drift { to { background-position: 56px 56px; } }
+
+.orb { position: absolute; border-radius: 9999px; filter: blur(90px); opacity: 0.35; }
+.orb-a { width: 520px; height: 520px; left: -120px; top: -160px; background: var(--color-accent); animation: float-a 18s ease-in-out infinite; }
+.orb-b { width: 460px; height: 460px; right: -140px; top: 120px; background: var(--color-series-4); opacity: 0.25; animation: float-b 22s ease-in-out infinite; }
+.orb-c { width: 380px; height: 380px; left: 35%; top: 520px; background: var(--color-series-2); opacity: 0.12; animation: float-a 26s ease-in-out infinite reverse; }
+@keyframes float-a { 50% { transform: translate(60px, 50px) scale(1.08); } }
+@keyframes float-b { 50% { transform: translate(-70px, 40px) scale(0.94); } }
+
+.gradient-text {
+  background: linear-gradient(100deg, var(--color-accent), var(--color-series-4) 45%, var(--color-series-2) 90%);
+  background-size: 200% auto;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: shimmer 8s ease-in-out infinite;
+}
+@keyframes shimmer { 50% { background-position: 100% center; } }
+
+/* entrance + scroll reveal */
+.hero-in { opacity: 0; transform: translateY(16px); animation: rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; animation-delay: var(--delay, 0ms); }
+@keyframes rise { to { opacity: 1; transform: none; } }
+.reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: var(--delay, 0ms); }
+.reveal.is-visible { opacity: 1; transform: none; }
+
+/* buttons */
+.cta-primary {
+  background: linear-gradient(100deg, var(--color-accent), var(--color-series-4));
+  box-shadow: 0 8px 30px -8px color-mix(in srgb, var(--color-accent) 70%, transparent);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.cta-primary:hover { transform: translateY(-1px); box-shadow: 0 12px 40px -8px color-mix(in srgb, var(--color-accent) 90%, transparent); }
+
+/* hero console */
+.hero-console { animation: bob 7s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-8px); } }
+.chart-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 2.4s 0.6s cubic-bezier(0.6, 0, 0.3, 1) forwards; }
+.chart-area { opacity: 0; animation: fade-in 1s 2.2s forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes fade-in { to { opacity: 1; } }
+.console-line { animation: line-in 0.35s ease-out; }
+@keyframes line-in { from { opacity: 0; transform: translateX(-6px); } }
+.caret { display: inline-block; width: 7px; height: 13px; background: var(--color-accent); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.live-dot { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-ok) 60%, transparent); animation: ping 2s ease-out infinite; }
+@keyframes ping { 70% { box-shadow: 0 0 0 6px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+/* pipeline */
+.pipeline-track { background: linear-gradient(90deg, transparent, var(--color-line-strong) 10%, var(--color-line-strong) 90%, transparent); }
+.pipeline-pulse {
+  position: absolute; top: -1px; left: 0; width: 120px; height: 3px; border-radius: 9999px;
+  background: linear-gradient(90deg, transparent, var(--color-accent), var(--color-series-4), transparent);
+  filter: drop-shadow(0 0 6px var(--color-accent));
+  animation: travel 4.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes travel { from { left: -120px; } to { left: 100%; } }
+.step-node { transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease; }
+.step-node:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--color-accent) 60%, transparent); box-shadow: 0 10px 30px -10px color-mix(in srgb, var(--color-accent) 60%, transparent); }
+
+/* architecture flows */
+.flow { stroke-dasharray: 4 10; animation: dash 1.6s linear infinite; }
+.flow-fast { stroke-dasharray: 3 7; animation-duration: 0.9s; }
+@keyframes dash { to { stroke-dashoffset: -14; } }
+.arch-node rect { transition: stroke-opacity 0.2s ease; }
+.arch-node:hover rect { stroke-opacity: 1; }
+
+/* spotlight cards */
+.spotlight-card { position: relative; transition: border-color 0.25s ease, transform 0.25s ease; }
+.spotlight-card::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.3s ease;
+  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 60%);
+}
+.spotlight-card:hover { border-color: color-mix(in srgb, var(--color-accent) 40%, transparent); transform: translateY(-2px); }
+.spotlight-card:hover::before { opacity: 1; }
+
+/* final call to action */
+.cta-panel {
+  background:
+    radial-gradient(600px circle at 20% 0%, color-mix(in srgb, var(--color-accent) 22%, transparent), transparent 60%),
+    radial-gradient(500px circle at 85% 100%, color-mix(in srgb, var(--color-series-4) 22%, transparent), transparent 60%),
+    var(--color-surface-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing *, .landing *::before, .landing *::after { animation: none !important; transition: none !important; }
+  .hero-in, .reveal { opacity: 1; transform: none; }
+  .chart-line { stroke-dashoffset: 0; }
+  .chart-area { opacity: 1; }
+  .landing { scroll-behavior: auto; }
+}
